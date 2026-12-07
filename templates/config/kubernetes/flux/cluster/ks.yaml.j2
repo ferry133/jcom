@@ -804,6 +804,34 @@ spec:
   dependsOn:
     - name: cluster-apps-base
 #% endif %#
+#| ── chamber-sign's login credential (jg-extras#32) ───────────────────────────
+   Secret chamber-sign-notify in `chamber` (key token), which jg-extras'
+   chamber/chamber-sign-notify mounts, optional. Its own Kustomization for the
+   ha-im-token reason above. It depends on `chamber`, the Kustomization the
+   chamber/chamber extra applies, which creates the namespace. Rendered only
+   with chamber_sign_token, which plugin.py allows only when extras lists
+   chamber/chamber and chamber/chamber-sign-notify. #|
+#% if chamber_sign_secret %#
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: chamber-sign-notify-secret
+  namespace: flux-system
+spec:
+  decryption:
+    provider: sops
+  interval: 1h
+  retryInterval: 5m
+  path: ./kubernetes/chamber-sign
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  dependsOn:
+    - name: chamber
+#% endif %#
 #| ── Registry pull credentials (jgct#272) ─────────────────────────────────────
    One dockerconfigjson Secret per namespace named in cluster.yaml
    `registry_pull_secrets`. Its own Kustomization for the ha-im-token reason

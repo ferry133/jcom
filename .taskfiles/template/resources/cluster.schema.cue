@@ -726,6 +726,13 @@ import (
 	// on the token: cue vet echoes the value it rejects.
 	chamber_token?: string & !=""
 	chamber_url?:   string & !=""
+	// The chamber-sign account's login credential, for jg-extras'
+	// chamber/chamber-sign-notify (jg-extras#32; ferry133 2026-12-07):
+	// rendered into Secret chamber-sign-notify (key token) in namespace
+	// chamber. plugin.py requires chamber/chamber and
+	// chamber/chamber-sign-notify in extras. No format constraint: cue vet
+	// echoes the value it rejects.
+	chamber_sign_token?: string & !=""
 	// Registry pull credentials (jgct#272; first use jg-extras#23, the private
 	// ghcr.io/ferry133/freepbx). Each entry renders one
 	// kubernetes.io/dockerconfigjson Secret named `name` in every namespace

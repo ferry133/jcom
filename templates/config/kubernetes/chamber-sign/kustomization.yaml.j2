@@ -1,0 +1,10 @@
+#% if chamber_sign_secret %#
+---
+# Applied by Kustomization chamber-sign-notify-secret (ks.yaml), with the
+# cluster key: Secret chamber-sign-notify, which jg-extras'
+# chamber/chamber-sign-notify mounts (jg-extras#32).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - chamber-sign-notify.sops.yaml
+#% endif %#

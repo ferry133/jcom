@@ -530,6 +530,40 @@ def chamber_config(data: dict) -> None:
     data['chamber_secret'] = True
 
 
+# The chamber-sign account's credential (jg-extras#32; ferry133 had this started
+# on 2026-12-07). jg-extras' chamber/chamber-sign-notify runs
+# as that account and reads Secret chamber-sign-notify (key token) in namespace
+# chamber, mounted optional. One field, chamber_sign_token, renders that Secret
+# and its own Kustomization; absent renders nothing.
+#
+# The value is an existing credential, never a fresh one: `chamber-members
+# mint` replaces the account's password, and the signing app on the phone
+# signs in as that account with a password (fleet-ops-b5, 2026-12-07).
+#
+# Refused, the "a field that renders nothing and says nothing" kind: the token
+# without chamber/chamber in extras (the namespace and the Kustomization this
+# one depends on would not exist) or without chamber/chamber-sign-notify
+# (nothing would mount it). The extra WITHOUT the token is allowed: its pod
+# runs and its log says the credential is missing, as im's bridge does.
+CHAMBER_SIGN_EXTRAS = ('chamber/chamber', 'chamber/chamber-sign-notify')
+
+
+def chamber_sign_config(data: dict) -> None:
+    data['chamber_sign_secret'] = False
+    if not data.get('chamber_sign_token'):
+        return
+    extras = data.get('extras') or []
+    missing = [e for e in CHAMBER_SIGN_EXTRAS if e not in extras]
+    if missing:
+        raise KeyError(
+            f"cluster.yaml sets chamber_sign_token but extras does not list "
+            f"{', '.join(missing)}, so nothing would run or mount it. Add "
+            f"{', '.join(missing)} to extras, or remove the credential.")
+    if '\n' in str(data['chamber_sign_token']).strip():
+        raise ValueError("chamber_sign_token spans more than one line; it is a single value.")
+    data['chamber_sign_secret'] = True
+
+
 # Return the Flux / GitHub push token from github-push-token.txt
 def github_push_token(file_path: str = 'github-push-token.txt') -> str:
     try:
@@ -1463,6 +1497,7 @@ class Plugin(makejinja.plugin.Plugin):
         netdev_config(data)
         ha_mcp_config(data)
         chamber_config(data)
+        chamber_sign_config(data)
         im_session_keep_config(data)
         registry_pull_config(data)
         # Backups are encrypted to the cluster's own age public key, taken from

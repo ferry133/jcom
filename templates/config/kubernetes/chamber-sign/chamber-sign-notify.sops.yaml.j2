@@ -1,0 +1,14 @@
+#% if chamber_sign_secret %#
+---
+#| jg-extras#32: Secret `chamber-sign-notify` in `chamber`, key `token`: the
+   chamber-sign account's login credential. jg-extras' chamber/chamber-sign-notify
+   mounts it, optional, at /secret. An existing credential, never a fresh mint
+   (a mint replaces the account's password, which the signing app uses). #|
+apiVersion: v1
+kind: Secret
+metadata:
+  name: chamber-sign-notify
+  namespace: chamber
+stringData:
+  token: #{ chamber_sign_token | trim | tojson }#
+#% endif %#
