@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: chamber-sign-notify
+  namespace: chamber
+stringData:
+  token: ENC[AES256_GCM,data:ZlqRQnq9yqPfTScbTEOBlNscTOxCnG4x3gR2cYgbduJYLoRuDsgUkucAQJ4oacpd,iv:NJytyasewxL5FJqHNEjZfytmZGOEX69HQvHmPTViDA4=,tag:8ThJK7yLXqK4a1hUwNTUwQ==,type:str]
+sops:
+  age:
+    - recipient: age1eljkxy6r497jeyanvczq9juqkj48dt38kevlenmdcsp8nud49sdqpfejwt
+      enc: |
+        -----BEGIN AGE ENCRYPTED FILE-----
+        YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBra0FCOVBSd3RCbytjZ0VC
+        WmxZMENOREFBNXMxRTd4cTV4NGs5c3pBM0ZzClA5cnVGa1JYMlI1VG4xMllrMXAx
+        cGloc2ZmbmRxRW8zLzFnTzIyUmloRXcKLS0tIHllVVhMMnlISzI4KzdCcm1sRytJ
+        MmdnZGRHUDJ6ZTZ6WGw1am5paHdtWE0KESwfiWnzEonAIJe5ZWLZLB++tO02yLQA
+        J6VzumGJnok9SSx+OUg9szRHc886oZIwaJQ3DsIa+pLj00KEt1dm/A==
+        -----END AGE ENCRYPTED FILE-----
+  lastmodified: "2026-12-07T14:11:47Z"
+  mac: ENC[AES256_GCM,data:QYxRLAqeLUi7qeIlY4T7G0Q/kjpMQ4yiZvYCp+ljqo5rYwR3r7mqK5VogNraOwOijMWG92AgnQWR0t2jivMr3By4X4my9fyRW6L0oV3tLxNjx7Qfdy/I2+MWd/ruExgrW9Q4YifeeOelZt6Up/mA4suiCpKmEWX5bPVDii8rTA4=,iv:yEQrZBZelK7m5m9iMUtls9mUsQ17IBNYgrGfCn9DbYA=,tag:RRHFAniC1sYhf9uCGlyJzw==,type:str]
+  encrypted_regex: ^(data|stringData)$
+  mac_only_encrypted: true
+  version: 3.12.1

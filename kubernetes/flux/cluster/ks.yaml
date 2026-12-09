@@ -514,6 +514,30 @@ spec:
   dependsOn:
     - name: cluster-apps-base
 ---
+# ── extras/chamber/chamber-sign-notify ─────────────────────────────────────────────────────────
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: extras-chamber-sign-notify
+  namespace: flux-system
+spec:
+  decryption:
+    provider: sops
+  deletionPolicy: WaitForTermination
+  interval: 1h
+  path: ./kubernetes/apps/extras/chamber/chamber-sign-notify
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: jg-extras
+    namespace: flux-system
+  postBuild:
+    substituteFrom:
+      - name: cluster-secrets
+        kind: Secret
+  dependsOn:
+    - name: cluster-apps-base
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -570,6 +594,25 @@ spec:
     namespace: flux-system
   dependsOn:
     - name: cluster-apps-base
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: chamber-sign-notify-secret
+  namespace: flux-system
+spec:
+  decryption:
+    provider: sops
+  interval: 1h
+  retryInterval: 5m
+  path: ./kubernetes/chamber-sign
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  dependsOn:
+    - name: chamber
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
