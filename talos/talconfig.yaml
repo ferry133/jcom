@@ -37,6 +37,44 @@ nodes:
         mtu: 1500
         vip:
           ip: "10.9.8.2"
+  - hostname: "jcom-0-1"
+    ipAddress: "10.9.8.11"
+    installDisk: "/dev/nvme0n1"
+    machineSpec:
+      secureboot: false
+    talosImageURL: factory.talos.dev/installer/613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245
+    controlPlane: true
+    networkInterfaces:
+      - deviceSelector:
+          hardwareAddr: "48:21:0b:76:ec:97"
+        dhcp: false
+        addresses:
+          - "10.9.8.11/24"
+        routes:
+          - gateway: "10.9.8.1"
+            network: 0.0.0.0/0
+        mtu: 1500
+        vip:
+          ip: "10.9.8.2"
+  - hostname: "jcom-0-2"
+    ipAddress: "10.9.8.12"
+    installDisk: "/dev/nvme0n1"
+    machineSpec:
+      secureboot: false
+    talosImageURL: factory.talos.dev/installer/613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245
+    controlPlane: true
+    networkInterfaces:
+      - deviceSelector:
+          hardwareAddr: "48:21:0b:76:ec:a7"
+        dhcp: false
+        addresses:
+          - "10.9.8.12/24"
+        routes:
+          - gateway: "10.9.8.1"
+            network: 0.0.0.0/0
+        mtu: 1500
+        vip:
+          ip: "10.9.8.2"
 
 # Global patches
 patches:
