@@ -149,6 +149,18 @@ storage_backend: "nfs"
 # move is a dump and restore, not a re-render. Writing it down keeps "not yet
 # moved" visible instead of silent.
 # db_storage_class: "local-path"
+
+# (OPTIONAL) Move ONE app's volumes to another block class without moving the
+# rest. A PVC's class cannot change once it exists, so changing
+# db_storage_class on a running cluster breaks every app that already has a
+# volume; name only the app you are moving here instead. Apps not listed keep
+# db_storage_class. Same two answers: "local-path" or "longhorn" ("longhorn"
+# needs Longhorn installed). The volume itself is not copied by this — moving
+# its data is an operator procedure, done before or with this change.
+# Keys: claudecode_db, chamber, freepbx, hindsight, homebridge, home_assistant,
+#       linebot, mariadb, mqtt, postgres, rakazo, synophoto
+# storage_class_overrides:
+#   claudecode_db: "longhorn"
 # ── claude-code storage ───────────────────────────────────────────────────────
 # (OPTIONAL) Which class holds ~/.claude and the keyring (one PVC, two mounts).
 # Defaults to db_storage_class — the block tier (#76, 2026-09-05: claude's

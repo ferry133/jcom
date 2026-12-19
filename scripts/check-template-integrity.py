@@ -91,6 +91,44 @@ def top_level(path: Path) -> dict[str, str]:
     return found
 
 
+def nested(path: Path, key: str) -> dict[str, str] | None:
+    """`key:`'s one level of `name: value` children, as raw strings.
+
+    For `storage_class_overrides` (ferry133/jg-extras#49), the one mapping
+    field a check here has to read. Block style, and the one-line flow style
+    `{a: b, c: d}`; anything else under the key returns None — "could not
+    read", which the caller must not treat as "empty". Absent key -> {}.
+    """
+    out: dict[str, str] = {}
+    inside = found = False
+    for line in path.read_text().splitlines():
+        if line[:1] and not line[:1].isspace():
+            m = re.match(rf"^{key}:[ \t]*(.*?)[ \t]*$", line)
+            inside = bool(m)
+            if m:
+                found = True
+                # A value that IS a comment (`key:   # note`, block style) is
+                # empty; strip_comment only drops a comment AFTER a value.
+                raw = m.group(1)
+                flow = "" if raw.startswith("#") else strip_comment(raw)
+                if flow:
+                    fm = re.fullmatch(r"\{(.*)\}", flow)
+                    if not fm:
+                        return None
+                    for part in filter(None, (x.strip() for x in fm.group(1).split(","))):
+                        kv = re.fullmatch(r"([a-z_][a-z0-9_]*)[ \t]*:[ \t]*(.+)", part)
+                        if not kv:
+                            return None
+                        out[kv.group(1)] = kv.group(2)
+            continue
+        if inside and line.strip() and not line.lstrip().startswith("#"):
+            m = re.match(r"^[ \t]+([a-z_][a-z0-9_]*):[ \t]*(.*?)[ \t]*$", line)
+            if not m:
+                return None
+            out[m.group(1)] = strip_comment(m.group(2))
+    return out if found else {}
+
+
 def strip_comment(value: str) -> str:
     """Drop a trailing `# ...` the way YAML does.
 
@@ -153,7 +191,20 @@ def check_db_storage_class(root: Path) -> tuple[list[str], list[str]]:
     db_class = unquote(cfg.get("db_storage_class", "local-path"))
     backend = unquote(cfg.get("storage_backend", ""))
 
-    if db_class == "longhorn":
+    # Per-app overrides need Longhorn exactly as the shared tier does
+    # (ferry133/jg-extras#49): one app's claim on a class nothing provides sits
+    # Pending just the same.
+    overrides = nested(cfg_path, "storage_class_overrides")
+    if overrides is None:
+        warnings.append(
+            "storage_class_overrides is written in a shape this check does not "
+            "read, so whether its classes are installed was not determined here")
+        overrides = {}
+    longhorn_fields = (["db_storage_class"] if db_class == "longhorn" else []) + [
+        f"storage_class_overrides.{k}" for k, v in sorted(overrides.items())
+        if unquote(v) == "longhorn"]
+
+    if longhorn_fields:
         if "replicated_storage" in cfg:
             declared = yaml_bool(cfg["replicated_storage"])
             if declared is None:
@@ -177,13 +228,15 @@ def check_db_storage_class(root: Path) -> tuple[list[str], list[str]]:
                 else f"neither replicated_storage: true nor storage_backend: "
                      f'"replicated" is set (storage_backend is {backend!r})'
             )
+            named = " and ".join(longhorn_fields)
+            verb = "is" if len(longhorn_fields) == 1 else "are"
             problems.append(
-                f"db_storage_class is \"longhorn\" but {missing}, so no Longhorn "
+                f"{named} {verb} \"longhorn\" but {missing}, so no Longhorn "
                 "is installed. The database PVC would sit Pending forever with "
                 "every Kustomization reporting Ready"
             )
 
-    elif db_class == "sc-nas":
+    if db_class == "sc-nas":
         if backend != "nfs":
             problems.append(
                 f'db_storage_class is "sc-nas" but storage_backend is {backend!r}, '

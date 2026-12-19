@@ -185,6 +185,39 @@ import (
 	// node-local class, so the pinning acknowledgement below fires and asks
 	// about exactly the thing that was forgotten.
 	db_storage_class: *"local-path" | string & !=""
+
+	// One app's block-tier class, overriding db_storage_class for that app alone
+	// (ferry133/jg-extras#49). Each key renders `<KEY>_STORAGE_CLASS` into
+	// cluster-secrets; each PVC reads `${<APP>_STORAGE_CLASS:=${DB_STORAGE_CLASS}}`.
+	//
+	// Why it exists: `storageClassName` on a bound claim is immutable, so with
+	// db_storage_class as the only switch the push that moved ONE app's volume
+	// made every other app holding a block-tier PVC fail its dry-run with
+	// `spec is immutable` (jcom 2026-12-19, five Kustomizations at once).
+	//
+	// A key that is not written renders nothing — not db_storage_class's value.
+	// Writing the default out would put the shared switch back. Closed: a
+	// misspelt key is refused here rather than silently moving nothing.
+	//
+	// Deliberately NOT inputs: the default StorageClass (jgct#257) still comes
+	// from db_storage_class alone, so moving one app does not change what every
+	// unnamed PVC gets; and claudecode_config_storage_class still follows
+	// db_storage_class when unset.
+	storage_class_overrides: {
+		claudecode_db?:  #BlockClass
+		chamber?:        #BlockClass
+		freepbx?:        #BlockClass
+		hindsight?:      #BlockClass
+		homebridge?:     #BlockClass
+		home_assistant?: #BlockClass
+		linebot?:        #BlockClass
+		mariadb?:        #BlockClass
+		mqtt?:           #BlockClass
+		postgres?:       #BlockClass
+		rakazo?:         #BlockClass
+		synophoto?:      #BlockClass
+	}
+	#BlockClass: "local-path" | "longhorn"
 	// claude-code's config PVC — ~/.claude and the keyring it holds, one volume
 	// because a token and the keyring holding it have no reason to be apart.
 	//
@@ -247,7 +280,10 @@ import (
 	// the acknowledgement, which is the correct incentive.
 	_uses_node_local: (storage_backend == "local-path") ||
 		(db_storage_class == "local-path" &&
-			len([for e in extras if list.Contains(#BlockTierExtras, e) {e}]) > 0)
+			len([for e in extras if list.Contains(#BlockTierExtras, e) {e}]) > 0) ||
+		// An app moved back onto local-path by storage_class_overrides is pinned
+		// as hard as the database tier would be (ferry133/jg-extras#49).
+		len([for _, v in storage_class_overrides if v == "local-path" {v}]) > 0
 
 	if _uses_node_local {
 		single_node: bool
