@@ -119,19 +119,6 @@ spec:
       target:
         group: kustomize.toolkit.fluxcd.io
         kind: Kustomization
-    # suspended: replicated_storage is not set and storage_backend is nfs; Longhorn also needs Talos system extensions on every node
-    - patch: |-
-        apiVersion: kustomize.toolkit.fluxcd.io/v1
-        kind: Kustomization
-        metadata:
-          name: longhorn
-          namespace: flux-system
-        spec:
-          suspend: true
-      target:
-        group: kustomize.toolkit.fluxcd.io
-        kind: Kustomization
-        name: longhorn
     # disabled (empty path, so anything previously applied is pruned): no longhorn_backup_target: an empty path so Flux prunes the RecurringJob, rather than a suspend that would strand it
     - patch: |-
         apiVersion: kustomize.toolkit.fluxcd.io/v1
