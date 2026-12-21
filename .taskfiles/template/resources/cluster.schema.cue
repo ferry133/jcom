@@ -207,12 +207,18 @@ import (
 		claudecode_db?:  #BlockClass
 		chamber?:        #BlockClass
 		freepbx?:        #BlockClass
+		// freepbx's mariadb-data alone; unset falls back to `freepbx`, then
+		// db_storage_class — so the seven bound freepbx PVCs stay put when only
+		// the database moves (ferry133/jg-extras#55).
+		freepbx_mariadb?: #BlockClass
 		hindsight?:      #BlockClass
 		homebridge?:     #BlockClass
 		home_assistant?: #BlockClass
 		linebot?:        #BlockClass
 		mariadb?:        #BlockClass
 		mqtt?:           #BlockClass
+		// omni-local. Unset is local-path, NOT db_storage_class (jg-extras#55).
+		omni?:           #BlockClass
 		postgres?:       #BlockClass
 		rakazo?:         #BlockClass
 		synophoto?:      #BlockClass
