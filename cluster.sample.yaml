@@ -157,10 +157,11 @@ storage_backend: "nfs"
 # db_storage_class. Same two answers: "local-path" or "longhorn" ("longhorn"
 # needs Longhorn installed). The volume itself is not copied by this — moving
 # its data is an operator procedure, done before or with this change.
-# Keys: claudecode_db, chamber, freepbx, freepbx_mariadb, hindsight, homebridge,
-#       home_assistant, linebot, mariadb, mqtt, omni, postgres, rakazo, synophoto
+# Keys: claudecode_db, chamber, factory, freepbx, freepbx_mariadb, hindsight,
+#       homebridge, home_assistant, linebot, mariadb, mqtt, omni, postgres,
+#       rakazo, synophoto
 # freepbx_mariadb moves only freepbx's database (unset: follows freepbx).
-# omni moves omni-local; unset it stays local-path whatever db_storage_class is.
+# omni and factory: unset they stay local-path whatever db_storage_class is.
 # storage_class_overrides:
 #   claudecode_db: "longhorn"
 # ── claude-code storage ───────────────────────────────────────────────────────

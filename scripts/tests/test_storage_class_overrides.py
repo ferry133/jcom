@@ -129,18 +129,20 @@ class StorageClassOverrides(unittest.TestCase):
                 self.assertIsNotNone(err, f"{label} was accepted")
 
     def test_4b_jgx55_keys_render_their_own_names(self):
-        # ferry133/jg-extras#55: jg-extras reads OMNI_STORAGE_CLASS and
-        # FREEPBX_MARIADB_STORAGE_CLASS. The keys must vet AND render under
+        # ferry133/jg-extras#55/#59: jg-extras reads OMNI_STORAGE_CLASS,
+        # FREEPBX_MARIADB_STORAGE_CLASS and FACTORY_STORAGE_CLASS. The keys must vet AND render under
         # exactly those names, or the override reaches nothing.
         key = Path(self._tmp.name) / "age.key"
         cfg = dict(self.cfg, storage_class_overrides={"omni": "longhorn",
-                                                      "freepbx_mariadb": "longhorn"})
+                                                      "freepbx_mariadb": "longhorn",
+                                                      "factory": "longhorn"})
         self.assertIsNone(ctr.vet(ROOT, cfg, self.nodes))
         got = keys(ctr.render(ROOT, cfg, self.nodes, key)[SECRETS])
         self.assertEqual({k: v for k, v in got.items()
                           if k.endswith("_STORAGE_CLASS") and k not in EXISTING},
                          {"OMNI_STORAGE_CLASS": "longhorn",
-                          "FREEPBX_MARIADB_STORAGE_CLASS": "longhorn"})
+                          "FREEPBX_MARIADB_STORAGE_CLASS": "longhorn",
+                          "FACTORY_STORAGE_CLASS": "longhorn"})
         self.assertNotIn("FREEPBX_STORAGE_CLASS", got)
 
     def test_5_local_path_override_keeps_pinning_required(self):
