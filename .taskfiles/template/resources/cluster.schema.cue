@@ -870,6 +870,47 @@ import (
 		linebot_auth0_client_secret: string & !=""
 		linebot_admin_session_secret: string & !=""
 	}
+	// jg-extras' rakazo/rakazo and hindsight/hindsight (jg-extras#34). The
+	// owner's email and Hindsight's own Anthropic key come from here; the rest
+	// is derived from age.key in plugin.py rakazo_config, and these optional
+	// fields only PIN a derived value (before an age.key rotation). No format
+	// constraint on the credential fields on purpose: cue vet prints the value
+	// it rejects. plugin.py checks their shape (64 lowercase hex) without
+	// echoing them, and refuses any of them set without its extra.
+	rakazo_owner_email?: string & !=""
+	rakazo_postgres_password?: string & !=""
+	rakazo_app_db_password?: string & !=""
+	rakazo_encryption_key?: string & !=""
+	rakazo_better_auth_secret?: string & !=""
+	rakazo_screen_proxy_secret?: string & !=""
+	rakazo_owner_password?: string & !=""
+	// Per bot computer, in millicores. Default 2000m (in jg-extras); a single
+	// 4-CPU node needs 500m. The m is required: a bare "2" reaches the
+	// ConfigMap as an integer after Flux substitution and is refused
+	// (jg-extras#38, jgct#282).
+	rakazo_sandbox_cpu_limit?: string & =~"^[1-9][0-9]*m$"
+	// The public route behind an Auth0 gate (jg-extras#41). Off unless true.
+	// The four below default to claudecode_auth0_* / claudecode_allowed_emails
+	// and only pin a different tenant; plugin.py refuses a pin while the route
+	// is off, and an on route with any of the four still empty. No format
+	// constraint on the credential fields, as above.
+	rakazo_external?: bool
+	// false: the public route with no gate, Rakazo's own login only
+	// (jg-extras#44; the mobile app cannot pass the gate). Default: gated.
+	// plugin.py refuses it while rakazo_external is not true.
+	rakazo_external_gate?: bool
+	rakazo_auth0_domain?: string & !=""
+	rakazo_auth0_client_id?: string & !=""
+	rakazo_auth0_client_secret?: string & !=""
+	rakazo_allowed_emails?: string & !=""
+	hindsight_anthropic_api_key?: string & !=""
+	hindsight_postgres_password?: string & !=""
+	if list.Contains(extras, "rakazo/rakazo") {
+		rakazo_owner_email: string & !=""
+	}
+	if list.Contains(extras, "hindsight/hindsight") {
+		hindsight_anthropic_api_key: string & !=""
+	}
 	synophoto_auth0_domain?: string
 	synophoto_auth0_client_id?: string
 	synophoto_auth0_client_secret?: string
@@ -958,12 +999,17 @@ import (
 	// Kubernetes creates on its own). A namespace added to jg-base later is NOT
 	// covered until it is added here. `home-assistant` added 2026-10-26 for the
 	// jg-extras Home Assistant extra (jg-extras#13), before the extra moves in.
+	// `chamber` added 2026-11-22 for the jg-extras Matrix server (jg-extras#27,
+	// jgct#266), after it was already in jg-extras main. `hindsight`,
+	// `rakazo`, `rakazo-sandboxes` added 2026-12-10 (jgct#282): jg-extras#35
+	// brought them into jg-extras main and jgct#281 missed them, so this
+	// guard went red on jgct main at 580bc1c.
 	#ReservedNamespaces: [
-		"cert-manager", "claudecode", "db", "default", "factory",
-		"flux-system", "freepbx", "home-assistant", "ingress-nginx", "kube-node-lease",
-		"kube-public", "kube-system", "lan-address", "linebot",
+		"cert-manager", "chamber", "claudecode", "db", "default", "factory",
+		"flux-system", "freepbx", "hindsight", "home-assistant", "ingress-nginx",
+		"kube-node-lease", "kube-public", "kube-system", "lan-address", "linebot",
 		"longhorn-system", "monitoring", "mqtt", "network", "observability",
-		"omni", "storage",
+		"omni", "rakazo", "rakazo-sandboxes", "storage",
 	]
 
 	// RFC 1123 label: the name becomes a Namespace (default `[name]`) and the

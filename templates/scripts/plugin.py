@@ -564,6 +564,145 @@ def chamber_sign_config(data: dict) -> None:
     data['chamber_sign_secret'] = True
 
 
+# jg-extras' rakazo/rakazo and hindsight/hindsight (jg-extras#34). Their
+# generated secrets are DERIVED from age.key, like claudecode_postgres_password
+# (jgct#85): HMAC-SHA256 of the age private key over a labelled cluster name,
+# hex. Derived rather than generated so it is stable across `task configure`
+# and recoverable from the escrowed age.key; hex because two of them are
+# interpolated into postgres:// URLs.
+#
+# ⚠️ Derived from age.key means a rotated age.key changes every one of them:
+# ENCRYPTION_KEY changing makes everything rakazo stored unreadable, and the
+# two PostgreSQL owner passwords are read only at initdb. Each therefore has a
+# cluster.yaml override, and the age.key rotation procedure must pin the
+# current values there FIRST. An override is the same shape as a derived value
+# (64 lowercase hex) -- so a pin of the old value always fits, and nothing
+# that would need URL-encoding can reach the URLs.
+#
+# Refused, the "a field that renders nothing and says nothing" kind: any
+# rakazo_* / hindsight_* field set while its extra is not listed.
+RAKAZO_EXTRA = 'rakazo/rakazo'
+HINDSIGHT_EXTRA = 'hindsight/hindsight'
+RAKAZO_DERIVED = ('postgres_password', 'app_db_password', 'encryption_key',
+                  'better_auth_secret', 'screen_proxy_secret', 'owner_password')
+HEX64 = re.compile(r'^[0-9a-f]{64}$')
+
+
+def derived_hex(label: str, cluster_name: str, file_path: str = 'age.key') -> str:
+    key = age_key('private', file_path)
+    return hmac.new(key.encode('utf-8'), f"{label}:{cluster_name}".encode('utf-8'),
+                    hashlib.sha256).hexdigest()
+
+
+def _pinned_or_derived(data: dict, field: str, label: str) -> str:
+    value = data.get(field)
+    if value is None or value == '':
+        return derived_hex(label, data['cluster_name'])
+    if not HEX64.match(str(value)):
+        # The value is never echoed: these are credentials.
+        raise ValueError(
+            f"{field} is set but is not 64 lowercase hex characters. It pins a "
+            f"value this template would otherwise derive from age.key, so it "
+            f"has that value's shape (openssl rand -hex 32 makes a new one).")
+    return str(value)
+
+
+# rakazo's public route behind an Auth0 gate (jg-extras#41). Off unless
+# cluster.yaml says `rakazo_external: true`; listing the extra alone never puts
+# it on the internet. When on, the gate's four Auth0 values default to the
+# cluster's own claude-code customer tenant (claudecode_auth0_* and
+# claudecode_allowed_emails -- ferry133 chose sharing that app for jg-jiahd,
+# 2026-12-10) and each can be pinned with rakazo_*. The cookie secret is
+# derived from age.key under its own label, so it never equals the
+# claude-code instances' cookie.
+#
+# Refused: a rakazo_auth0_* / rakazo_allowed_emails pin while the route is off
+# (it would render nothing and say nothing), and a route that is on with any
+# of the four still empty after the fallback (an empty issuer or allowlist is
+# a gate that either fails to start or admits nobody -- better at render time).
+RAKAZO_EXTERNAL_FIELDS = (
+    ('auth0_domain', 'claudecode_auth0_domain'),
+    ('auth0_client_id', 'claudecode_auth0_client_id'),
+    ('auth0_client_secret', 'claudecode_auth0_client_secret'),
+    ('allowed_emails', 'claudecode_allowed_emails'),
+)
+
+
+#
+# rakazo_external_gate: false (jg-extras#44) keeps the public route and drops
+# the gate: state `open`, Rakazo's own login only. The mobile app cannot pass
+# the Auth0 gate (its server probe gets a login redirect, not JSON). Default
+# is the gate. Refused: rakazo_external_gate set while the route is off, and
+# a gate pin while the gate is off -- both would render nothing.
+def rakazo_external_config(data: dict) -> None:
+    external = data.get('rakazo_external') is True
+    gate = data.get('rakazo_external_gate')
+    on = external and gate is not False
+    data['rakazo_external_state'] = 'on' if on else ('open' if external else 'off')
+    pins = [f'rakazo_{f}' for f, _ in RAKAZO_EXTERNAL_FIELDS
+            if data.get(f'rakazo_{f}') not in (None, '')]
+    if not external and gate is not None:
+        raise KeyError(
+            "cluster.yaml sets rakazo_external_gate but rakazo_external is not "
+            "true, so there is no public route for it to gate or ungate. Set "
+            "rakazo_external: true, or remove it.")
+    if not on:
+        if pins and external:
+            raise KeyError(
+                f"cluster.yaml sets {', '.join(pins)} but rakazo_external_gate is "
+                f"false, so the login gate that reads them is not deployed and "
+                f"they would render nothing. Remove them, or drop "
+                f"rakazo_external_gate: false.")
+        if pins:
+            raise KeyError(
+                f"cluster.yaml sets {', '.join(pins)} but rakazo_external is not "
+                f"true, so the public route that reads them is off and they "
+                f"would render nothing. Set rakazo_external: true, or remove them.")
+        return
+    missing = []
+    for field, fallback in RAKAZO_EXTERNAL_FIELDS:
+        value = data.get(f'rakazo_{field}') or data.get(fallback)
+        if value in (None, ''):
+            missing.append(f'rakazo_{field} (or {fallback})')
+        data[f'rakazo_{field}'] = value
+    if missing:
+        raise KeyError(
+            "rakazo_external is true but the login gate has no value for: "
+            + ", ".join(missing) + ". Set them, or leave rakazo_external off.")
+    key = age_key('private')
+    digest = hmac.new(key.encode('utf-8'),
+                      f"rakazo-oauth2-cookie:{data['cluster_name']}".encode('utf-8'),
+                      hashlib.sha256).digest()
+    data['rakazo_oauth2_cookie_secret'] = base64.urlsafe_b64encode(digest).decode('utf-8')
+
+
+def rakazo_config(data: dict) -> None:
+    extras = data.get('extras') or []
+    rakazo = RAKAZO_EXTRA in extras
+    hindsight = HINDSIGHT_EXTRA in extras
+    stray = [k for k in sorted(data) if
+             (k.startswith('rakazo_') and not rakazo) or
+             (k.startswith('hindsight_') and not hindsight)]
+    stray = [k for k in stray if data.get(k) not in (None, '')]
+    if stray:
+        raise KeyError(
+            f"cluster.yaml sets {', '.join(stray)} but extras does not list "
+            f"the extra that reads it ({RAKAZO_EXTRA} / {HINDSIGHT_EXTRA}), so "
+            f"it would render nothing. Add the extra, or remove the field.")
+    data['rakazo_enabled'] = rakazo
+    data['hindsight_enabled'] = hindsight
+    if rakazo:
+        for name in RAKAZO_DERIVED:
+            data[f'rakazo_{name}'] = _pinned_or_derived(
+                data, f'rakazo_{name}', f'rakazo-{name.replace("_", "-")}')
+        # Both halves of the Hindsight wiring follow one switch (jg-extras#34).
+        data['rakazo_hindsight'] = 'on' if hindsight else 'off'
+        rakazo_external_config(data)
+    if hindsight:
+        data['hindsight_postgres_password'] = _pinned_or_derived(
+            data, 'hindsight_postgres_password', 'hindsight-postgres-password')
+
+
 # Return the Flux / GitHub push token from github-push-token.txt
 def github_push_token(file_path: str = 'github-push-token.txt') -> str:
     try:
@@ -1498,6 +1637,7 @@ class Plugin(makejinja.plugin.Plugin):
         ha_mcp_config(data)
         chamber_config(data)
         chamber_sign_config(data)
+        rakazo_config(data)
         im_session_keep_config(data)
         registry_pull_config(data)
         # Backups are encrypted to the cluster's own age public key, taken from
